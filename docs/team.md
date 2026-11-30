@@ -1,4 +1,4 @@
-# Team and module owners
+# Team and module splits
 
 StockRoom Phase 1: Inventory Core, for Kashvi Apparel Retail (Indore). Release 1.0 is due on 25 December 2026.
 
