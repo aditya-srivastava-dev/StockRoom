@@ -1,11 +1,9 @@
-import express from "express";
-import cors from "cors";
+import "dotenv/config";
+import { prisma } from "./db.js";
+import { createApp } from "./app.js";
+import { PrismaLedgerStore } from "./modules/ledger/ledger.prisma.js";
 
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
-
+const app = createApp(new PrismaLedgerStore(prisma));
 const port = process.env.PORT || 4000;
+
 app.listen(port, () => console.log(`API running on ${port}`));

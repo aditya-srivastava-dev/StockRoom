@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum StaffRole {
+  ADMIN
+  STORE_MANAGER
+  WAREHOUSE_STAFF
+  AUDITOR
+}
+
+enum StockBucket {
+  AVAILABLE
+  IN_TRANSIT
+  ON_HOLD
+  AT_TAILOR
+}
+
+enum MovementType {
+  OPENING_STOCK
+  PO_RECEIPT
+  TRANSFER_DISPATCH
+  TRANSFER_RECEIVE
+  COUNT_ADJUSTMENT
+  HOLD_LOCK
+  HOLD_RELEASE
+  TAILOR_OUT
+  TAILOR_IN
+}
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  createdAt DateTime @default(now())
+
+  sites     Site[]
+  staff     Staff[]
+  items     Item[]
+  movements Movement[]
+
+  @@map("companies")
+}
+
+model Site {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  type      String
+  createdAt DateTime @default(now())
+
+  company   Company     @relation(fields: [companyId], references: [id])
+  locations Location[]
+  staff     StaffSite[]
+  movements Movement[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("sites")
+}
+
+model Location {
+  id        String   @id @default(uuid())
+  companyId String
+  siteId    String
+  name      String
+  createdAt DateTime @default(now())
+
+  site      Site       @relation(fields: [companyId, siteId], references: [companyId, id])
+  movements Movement[]
+
+  @@unique([siteId, name])
+  @@index([companyId])
+  @@map("locations")
+}
+
+model Staff {
+  id           String      @id @default(uuid())
+  companyId    String
+  name         String
+  email        String
+  passwordHash String
+  role         StaffRole
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+
+  company   Company     @relation(fields: [companyId], references: [id])
+  sites     StaffSite[]
+  movements Movement[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, email])
+  @@index([companyId])
+  @@map("staff")
+}
+
+model StaffSite {
+  companyId String
+  staffId   String
+  siteId    String
+
+  staff Staff @relation(fields: [companyId, staffId], references: [companyId, id])
+  site  Site  @relation(fields: [companyId, siteId], references: [companyId, id])
+
+  @@id([staffId, siteId])
+  @@index([companyId])
+  @@map("staff_sites")
+}
+
+model Item {
+  id        String              @id @default(uuid())
+  companyId String
+  styleCode String
+  name      String
+  createdAt DateTime            @default(now())
+
+  company  Company             @relation(fields: [companyId], references: [id])
+  variants ItemVariant[]
+  ratios   SizeRatioTemplate[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, styleCode])
+  @@index([companyId])
+  @@map("items")
+}
+
+model SizeRatioTemplate {
+  id        String   @id @default(uuid())
+  companyId String
+  itemId    String
+  name      String
+  ratioJson Json
+  createdAt DateTime @default(now())
+
+  item Item @relation(fields: [companyId, itemId], references: [companyId, id])
+
+  @@unique([itemId, name])
+  @@index([companyId])
+  @@map("size_ratio_templates")
+}
+
+model ItemVariant {
+  id        String     @id @default(uuid())
+  companyId String
+  itemId    String
+  skuCode   String
+  colour    String
+  size      String
+  createdAt DateTime   @default(now())
+
+  item      Item       @relation(fields: [companyId, itemId], references: [companyId, id])
+  movements Movement[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, skuCode])
+  @@unique([companyId, itemId, colour, size])
+  @@index([companyId])
+  @@map("item_variants")
+}
+
+model Movement {
+  id            String       @id @default(uuid())
+  companyId     String
+  siteId        String
+  locationId    String?
+  variantId     String
+  actorId       String
+  movementType  MovementType
+  bucket        StockBucket  @default(AVAILABLE)
+  quantity      Int
+  referenceType String?
+  referenceId   String?
+  tailorName    String?
+  notes         String?
+  createdAt     DateTime     @default(now())
+
+  company  Company     @relation(fields: [companyId], references: [id])
+  site     Site        @relation(fields: [companyId, siteId], references: [companyId, id])
+  location Location?   @relation(fields: [locationId], references: [id])
+  variant  ItemVariant @relation(fields: [companyId, variantId], references: [companyId, id])
+  actor    Staff       @relation(fields: [companyId, actorId], references: [companyId, id])
+
+  @@index([companyId, siteId, variantId, bucket])
+  @@index([companyId, referenceType, referenceId])
+  @@map("movements")
+}
