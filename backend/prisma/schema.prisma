@@ -39,10 +39,11 @@ model Company {
   code      String   @unique
   createdAt DateTime @default(now())
 
-  sites     Site[]
-  staff     Staff[]
-  items     Item[]
-  movements Movement[]
+  sites      Site[]
+  staff      Staff[]
+  items      Item[]
+  movements  Movement[]
+  importJobs ImportJob[]
 
   @@map("companies")
 }
@@ -90,9 +91,10 @@ model Staff {
   isActive     Boolean     @default(true)
   createdAt    DateTime    @default(now())
 
-  company   Company     @relation(fields: [companyId], references: [id])
-  sites     StaffSite[]
-  movements Movement[]
+  company    Company     @relation(fields: [companyId], references: [id])
+  sites      StaffSite[]
+  movements  Movement[]
+  importJobs ImportJob[]
 
   @@unique([companyId, id])
   @@unique([companyId, email])
@@ -189,4 +191,64 @@ model Movement {
   @@index([companyId, siteId, variantId, bucket])
   @@index([companyId, referenceType, referenceId])
   @@map("movements")
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ImportRowStatus {
+  LOADED
+  CORRECTED
+  SKIPPED
+  ERROR
+}
+
+model ImportJob {
+  id           String       @id @default(uuid())
+  companyId    String
+  actorId      String
+  fileName     String
+  fileHash     String
+  cutOffDate   String
+  status       ImportStatus @default(PENDING)
+  totalRows    Int          @default(0)
+  loadedCount  Int          @default(0)
+  correctedCount Int        @default(0)
+  skippedCount Int          @default(0)
+  errorCount   Int          @default(0)
+  errorMessage String?
+  createdAt    DateTime     @default(now())
+  completedAt  DateTime?
+
+  company Company     @relation(fields: [companyId], references: [id])
+  actor   Staff       @relation(fields: [companyId, actorId], references: [companyId, id])
+  rows    ImportRow[]
+
+  @@index([companyId, createdAt])
+  @@map("import_jobs")
+}
+
+model ImportRow {
+  id         String          @id @default(uuid())
+  jobId      String
+  companyId  String
+  rowNumber  Int
+  rowHash    String
+  rawJson    Json
+  status     ImportRowStatus
+  message    String
+  variantId  String?
+  siteId     String?
+  quantity   Int?
+  createdAt  DateTime        @default(now())
+
+  job ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, rowNumber])
+  @@index([companyId, rowHash])
+  @@map("import_rows")
 }
